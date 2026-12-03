@@ -2,15 +2,15 @@
 
 ## Frontend para entrevistas
 
-**Acceso web:** pendiente de publicación y comprobación.
+**Acceso web:** [Abrir la cartera Kintai](https://haykbit.github.io/kintai-caso-po/).
 
 El frontend ofrece una vista de cartera con 1.353 fichas, estados Risk y motivos, configuración documental e historial de subidas y revisiones. Permite buscar, filtrar y ordenar la cartera, cambiar a la lista de trabajo de Customer Success y consultar por separado el seguimiento de Legal. Las tres vistas muestran las acciones y las incidencias del corte; las fichas se relacionan por `company_id`.
 
-La web alojada será accesible para cualquier persona que tenga el enlace; no solicita cuenta ni ofrece control de acceso. La publicación incluirá únicamente el frontend compilado y los CSV fuente y de resultados que necesita para mostrar las fichas. No incluirá los documentos de referencia del caso.
+La web alojada es accesible para cualquier persona que tenga el enlace; no solicita cuenta ni ofrece control de acceso. La publicación incluye únicamente el frontend compilado y los CSV fuente y de resultados que necesita para mostrar las fichas. No incluye los documentos de referencia del caso.
 
-**Publicado:** pendiente de publicación.
+**Publicado:** 3 de diciembre de 2026 a las 13:34:27 (Europe/Madrid, UTC+1).
 
-**Disponible al menos hasta:** pendiente de publicación. GitHub Pages no programa una caducidad; la fecha de disponibilidad mínima se anotará a siete días de la publicación.
+**Disponible al menos hasta:** 10 de diciembre de 2026 a las 13:34:27 (Europe/Madrid, UTC+1). GitHub Pages no programa una caducidad, por lo que la página puede seguir disponible después de esa fecha.
 
 ## Contenido del repositorio
 
