@@ -1,20 +1,30 @@
 import { Fragment, useEffect, useMemo, useState } from 'react';
-import { buildModel, CLIENT_STATES, DOC_STATES, formatDate, parseCsv, readReference } from './domain.js';
-import Salidas from './Salidas.jsx';
+import { CircleHelp } from 'lucide-react';
+import { buildModel, DOC_STATES, formatDate, parseCsv, readReference } from './domain.js';
+import { Badge } from '@/components/ui/badge';
+import { Button } from '@/components/ui/button';
+import { Input } from '@/components/ui/input';
+import { NativeSelect, NativeSelectOption } from '@/components/ui/native-select';
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
+import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
+import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from '@/components/ui/tooltip';
 
 const DATA_FILES = [
   ['clientes', '/datos/clientes.csv'],
   ['configuracion', '/datos/configuracion_monitorizacion.csv'],
   ['documentos', '/datos/documentos.csv'],
   ['leeme', '/datos/LEEME.txt'],
+  ['estado', '/estado_clientes.csv'],
+  ['cs', '/cola_cs.csv'],
+  ['legal', '/seguimiento_legal.csv'],
 ];
 
 function pillClass(state) {
-  return `state-pill state-${state.toLowerCase().replaceAll(' ', '-').replaceAll('í', 'i')}`;
+  return `state-${state.toLowerCase().replaceAll(' ', '-').replaceAll('í', 'i')}`;
 }
 
 function StatePill({ state }) {
-  return <span className={pillClass(state)}><span aria-hidden="true" className="state-dot" />{state}</span>;
+  return <Badge variant="outline" className={`state-pill ${pillClass(state)}`}><span aria-hidden="true" className="state-dot" />{state}</Badge>;
 }
 
 function useProjectData() {
@@ -36,6 +46,9 @@ function useProjectData() {
         clients: parseCsv(raw.clientes),
         configs: parseCsv(raw.configuracion),
         documents: parseCsv(raw.documentos),
+        states: parseCsv(raw.estado),
+        csQueue: parseCsv(raw.cs),
+        legalQueue: parseCsv(raw.legal),
       });
     }).catch((cause) => { if (active) setError(cause.message || 'No se pudieron cargar los datos.'); });
     return () => { active = false; };
@@ -44,22 +57,18 @@ function useProjectData() {
 }
 
 function Summary({ clients }) {
-  const counts = useMemo(() => Object.fromEntries(CLIENT_STATES.map((state) => [state, clients.filter((client) => client.calculationState === state).length])), [clients]);
-  const items = [
-    ['Rojo', 'Vencido o sin validar', 'red'],
-    ['Amarillo', 'Vence en 7 días', 'yellow'],
-    ['Verde', 'Todos al día', 'green'],
-    ['Revisar con Risk', 'Incidencia en fechas', 'review'],
-    ['No aplica', 'Monitorización suspendida', 'muted'],
-    ['Fuera de alcance', 'Sin anticipo o de baja', 'muted'],
-  ];
-  return <section className="summary" aria-label="Resumen de estados">
-    {items.map(([state, description, tone]) => <div className={`summary-item summary-${tone}`} key={state}>
-      <div className="summary-number">{counts[state]}</div>
-      <div className="summary-label">{state}</div>
-      <div className="summary-description">{description}</div>
-    </div>)}
+  const states = ['Rojo', 'Amarillo', 'Verde', 'Revisión manual', 'No aplica', 'Fuera de alcance', 'Documentación pendiente de activación'];
+  const counts = useMemo(() => Object.fromEntries(states.map((state) => [state, clients.filter((client) => client.estado_risk === state).length])), [clients]);
+  return <section className="summary-strip" aria-label="Recuento por estado Risk">
+    {states.map((state) => <div className="summary-count" key={state}><StatePill state={state} /><strong>{counts[state] ?? 0}</strong></div>)}
   </section>;
+}
+
+function HelpTooltip({ label, children }) {
+  return <Tooltip>
+    <TooltipTrigger asChild><Button type="button" variant="ghost" size="icon-xs" className="help-trigger" aria-label={label}><CircleHelp aria-hidden="true" /></Button></TooltipTrigger>
+    <TooltipContent side="top" className="help-content">{children}</TooltipContent>
+  </Tooltip>;
 }
 
 function DocumentCard({ item }) {
@@ -115,132 +124,207 @@ function ClientDetail({ client }) {
   return <div className="detail-panel">
     <div className="detail-topline">
       <div><h3>Ficha de empresa</h3><span className="detail-id">ID {client.company_id} · CIF {client.cif}</span></div>
-      <div className="detail-tags"><span className={client.estado_cliente === 'Legal collection' ? 'legal-chip' : 'neutral-chip'}>{client.estado_cliente}</span><span className="neutral-chip">{client.nivel_monitorizacion}</span></div>
+      <div className="detail-tags">
+        <span className={client.estado_cliente === 'Legal collection' ? 'legal-chip' : 'neutral-chip'}>{client.estado_cliente}</span>
+        {client.estado_cliente === 'Legal collection' && <HelpTooltip label="Ficha de Legal collection">La comunicación y cualquier reclamación corresponden a Legal. Esta ficha no forma parte de la cola de Customer Success.</HelpTooltip>}
+        <span className="neutral-chip">{client.nivel_monitorizacion}</span>
+      </div>
     </div>
-    {client.estado_cliente === 'Legal collection' && <div className="legal-notice"><strong>Comunicación reservada a Legal.</strong> Esta vista es solo de análisis; Customer Success y Ventas no deben contactar a este cliente.</div>}
+    <div className="detail-issues">
+      {client.posible_duplicado_cif === 'Sí' && <span className="detail-issue"><Badge variant="outline" className="issue-badge">Posible CIF duplicado</Badge><HelpTooltip label="Posible CIF duplicado">Fichas {client.fichas_mismo_cif || '—'}. Se mantienen separadas por company_id; no se fusionan hasta confirmar la identidad con Risk.</HelpTooltip></span>}
+      {client.incidencia_fecha_base && <span className="detail-issue"><Badge variant="outline" className="issue-badge">Incidencia de fecha base</Badge><HelpTooltip label="Incidencia de fecha base">{client.incidencia_fecha_base} La incidencia se conserva según el CSV de salida y requiere revisión.</HelpTooltip></span>}
+    </div>
     <div className="profile-facts">
       <div><span>Responsable</span><b>{client.owner_monitorizacion || 'Sin asignar'}</b></div>
       <div><span>Primer anticipo</span><b>{client.fecha_primer_anticipo || 'No consta'}</b></div>
       <div><span>SII</span><b>{client.sii}</b></div>
-      <div><span>Estado documental</span><b><StatePill state={client.calculationState} /></b></div>
+      <div><span>Estado Risk</span><b><StatePill state={client.estado_risk} /></b></div>
     </div>
+    <section className="action-section">
+      <h3>{client.actionSource === 'Legal' ? 'Acción de Legal' : 'Próxima acción'}</h3>
+      {client.proxima_accion ? <ActionLines value={client.proxima_accion} /> : <p className="no-action">No tiene una acción asignada en este corte.</p>}
+      {client.documentos_pendientes_revision && <p className="operation-guidance"><strong>En espera:</strong> Operaciones debe revisar estas subidas; Customer Success no vuelve a pedirlas mientras estén pendientes.</p>}
+      {client.documentos_rechazados && client.estado_cliente !== 'Legal collection' && <p className="operation-guidance"><strong>Rechazos:</strong> Customer Success solicita la corrección solo después de la confirmación de Operaciones.</p>}
+      {client.documentos_rechazados && client.estado_cliente === 'Legal collection' && <p className="operation-guidance"><strong>Rechazos:</strong> la comunicación y gestión corresponden a Legal.</p>}
+    </section>
+    {(client.documentos_pendientes_revision || client.documentos_rechazados) && <div className="review-lists">
+      {client.documentos_pendientes_revision && <section><h4>Pendientes de revisión</h4><p>{client.documentos_pendientes_revision}</p></section>}
+      {client.documentos_rechazados && <section><h4>Rechazados</h4><p>{client.documentos_rechazados}</p></section>}
+    </div>}
     {client.notas && <details className="client-notes"><summary>Nota de la ficha</summary><p>{client.notas}</p></details>}
-    <div className="documents-title"><h3>Configuración y documentos</h3><p>El cálculo usa solo registros con revisión validada.</p></div>
+    <div className="documents-title"><h3>Configuración y documentos</h3><p>Solo los documentos validados entran en el cálculo.</p></div>
     <div className="document-grid">{client.documents.map((item) => <DocumentCard key={item.key} item={item} />)}</div>
   </div>;
 }
 
-function FilterSelect({ label, value, options, onChange }) {
-  return <label className="filter-control"><span>{label}</span><select value={value} onChange={(event) => onChange(event.target.value)}>
-    <option value="">Todos</option>{options.map((option) => <option key={option} value={option}>{option}</option>)}
-  </select></label>;
+function ActionLines({ value }) {
+  return <ul className="action-lines">{value.split(/(?<=\.)\s+/).filter(Boolean).map((part, index) => <li key={`${part}-${index}`}>{part}</li>)}</ul>;
 }
 
-const STATUS_ORDER = { Rojo: 0, 'Revisar con Risk': 1, Amarillo: 2, Verde: 3, 'No aplica': 4, 'Fuera de alcance': 5 };
+function FilterSelect({ label, value, options, onChange }) {
+  return <label className="filter-control"><span>{label}</span><NativeSelect value={value} onChange={(event) => onChange(event.target.value)} aria-label={label}>
+    <NativeSelectOption value="">Todos</NativeSelectOption>{options.map((option) => <NativeSelectOption key={option} value={option}>{option}</NativeSelectOption>)}
+  </NativeSelect></label>;
+}
 
-function ClientTable({ clients }) {
+const STATUS_ORDER = { Rojo: 0, 'Revisión manual': 1, Amarillo: 2, Verde: 3, 'No aplica': 4, 'Fuera de alcance': 5, 'Documentación pendiente de activación': 6 };
+
+function ClientTable({ clients, csIds, legalIds }) {
   const [query, setQuery] = useState('');
   const [docFilter, setDocFilter] = useState('');
   const [clientFilter, setClientFilter] = useState('');
+  const [riskFilter, setRiskFilter] = useState('');
   const [levelFilter, setLevelFilter] = useState('');
   const [ownerFilter, setOwnerFilter] = useState('');
-  const [sort, setSort] = useState({ key: 'calculationState', direction: 'asc' });
+  const [duplicateFilter, setDuplicateFilter] = useState('');
+  const [view, setView] = useState('cartera');
+  const [sort, setSort] = useState({ key: 'estado_risk', direction: 'asc' });
   const [expanded, setExpanded] = useState(new Set());
+  const viewClients = useMemo(() => view === 'cs'
+    ? clients.filter((client) => csIds.has(client.company_id))
+    : view === 'legal' ? clients.filter((client) => legalIds.has(client.company_id)) : clients, [clients, csIds, legalIds, view]);
   const owners = [...new Set(clients.map((client) => client.owner_monitorizacion).filter(Boolean))].sort((a, b) => a.localeCompare(b, 'es'));
-  const filtered = clients.filter((client) => {
-    const search = `${client.company_id} ${client.nombre} ${client.cif} ${client.owner_monitorizacion}`.toLocaleLowerCase('es');
+  const riskStates = [...new Set(clients.map((client) => client.estado_risk))].sort((a, b) => (STATUS_ORDER[a] ?? 9) - (STATUS_ORDER[b] ?? 9));
+  const clientStates = [...new Set(clients.map((client) => client.estado_cliente))].sort((a, b) => a.localeCompare(b, 'es'));
+  const levels = [...new Set(clients.map((client) => client.nivel_monitorizacion))].sort((a, b) => a.localeCompare(b, 'es'));
+  const filtered = viewClients.filter((client) => {
+    const search = [client.company_id, client.nombre, client.cif, client.owner_monitorizacion, client.estado_risk, client.estado_cliente,
+      client.motivo, client.proxima_accion, client.documentos_vencidos, client.documentos_pendientes_revision, client.documentos_rechazados].join(' ').toLocaleLowerCase('es');
     return (!query || search.includes(query.toLocaleLowerCase('es')))
       && (!docFilter || client.documents.some((item) => item.state === docFilter))
-      && (!clientFilter || client.calculationState === clientFilter)
+      && (!clientFilter || client.estado_cliente === clientFilter)
+      && (!riskFilter || client.estado_risk === riskFilter)
       && (!levelFilter || client.nivel_monitorizacion === levelFilter)
-      && (!ownerFilter || client.owner_monitorizacion === ownerFilter);
+      && (!ownerFilter || client.owner_monitorizacion === ownerFilter)
+      && (!duplicateFilter || (duplicateFilter === 'Sí' ? client.posible_duplicado_cif === 'Sí' : client.posible_duplicado_cif !== 'Sí'));
   }).sort((a, b) => {
-    let result;
-    if (sort.key === 'calculationState') result = STATUS_ORDER[a.calculationState] - STATUS_ORDER[b.calculationState];
-    else result = String(a[sort.key] ?? '').localeCompare(String(b[sort.key] ?? ''), 'es', { numeric: true, sensitivity: 'base' });
+    let result = sort.key === 'estado_risk'
+      ? (STATUS_ORDER[a.estado_risk] ?? 9) - (STATUS_ORDER[b.estado_risk] ?? 9)
+      : String(a[sort.key] ?? '').localeCompare(String(b[sort.key] ?? ''), 'es', { numeric: true, sensitivity: 'base' });
     if (result === 0) result = a.nombre.localeCompare(b.nombre, 'es');
     return sort.direction === 'asc' ? result : -result;
   });
   const toggleSort = (key) => setSort((current) => ({ key, direction: current.key === key && current.direction === 'asc' ? 'desc' : 'asc' }));
   const toggleExpanded = (id) => setExpanded((current) => { const next = new Set(current); if (next.has(id)) next.delete(id); else next.add(id); return next; });
-  const reset = () => { setQuery(''); setDocFilter(''); setClientFilter(''); setLevelFilter(''); setOwnerFilter(''); };
-  const sortMark = (key) => sort.key === key ? (sort.direction === 'asc' ? ' ↑' : ' ↓') : '';
+  const reset = () => { setQuery(''); setDocFilter(''); setClientFilter(''); setRiskFilter(''); setLevelFilter(''); setOwnerFilter(''); setDuplicateFilter(''); };
+  const tabTitle = view === 'cs' ? 'Customer Success' : view === 'legal' ? 'Legal' : 'Cartera';
+  const countForView = view === 'cs' ? csIds.size : view === 'legal' ? legalIds.size : clients.length;
+  const SortButton = ({ label, field }) => <TableHead><Button type="button" variant="ghost" size="sm" className="sort-button" onClick={() => toggleSort(field)} aria-label={`Ordenar por ${label}`}>{label}{sort.key === field ? (sort.direction === 'asc' ? ' ↑' : ' ↓') : ''}</Button></TableHead>;
 
-  return <section className="directory">
-    <div className="directory-heading"><div><h2>Clientes</h2><p>{filtered.length.toLocaleString('es-ES')} de {clients.length.toLocaleString('es-ES')} fichas</p></div><button className="text-button" onClick={reset}>Limpiar filtros</button></div>
+  return <Tabs value={view} onValueChange={setView} className="directory common-view">
+    <div className="directory-heading">
+      <div><h2>{tabTitle}</h2><p>{filtered.length.toLocaleString('es-ES')} de {countForView.toLocaleString('es-ES')} fichas</p></div>
+      <TabsList variant="line" aria-label="Vistas de clientes" className="view-tabs">
+        <TabsTrigger value="cartera">Cartera <span>{clients.length.toLocaleString('es-ES')}</span></TabsTrigger>
+        <TabsTrigger value="cs">Customer Success <span>{csIds.size}</span></TabsTrigger>
+        <TabsTrigger value="legal">Legal <span>{legalIds.size}</span></TabsTrigger>
+      </TabsList>
+    </div>
     <div className="filters">
-      <label className="search-control"><span>Buscar</span><input value={query} onChange={(event) => setQuery(event.target.value)} placeholder="Empresa, CIF, ID o responsable" /></label>
+      <label className="search-control"><span>Buscar</span><Input value={query} onChange={(event) => setQuery(event.target.value)} placeholder="Empresa, CIF, ID, motivo o acción" /></label>
+      <FilterSelect label="Estado Risk" value={riskFilter} options={riskStates} onChange={setRiskFilter} />
       <FilterSelect label="Estado documental" value={docFilter} options={DOC_STATES} onChange={setDocFilter} />
-      <FilterSelect label="Estado de cliente" value={clientFilter} options={CLIENT_STATES} onChange={setClientFilter} />
-      <FilterSelect label="Monitorización" value={levelFilter} options={[...new Set(clients.map((client) => client.nivel_monitorizacion))].sort()} onChange={setLevelFilter} />
+      <FilterSelect label="Estado de cliente" value={clientFilter} options={clientStates} onChange={setClientFilter} />
+      <FilterSelect label="Monitorización" value={levelFilter} options={levels} onChange={setLevelFilter} />
       <FilterSelect label="Responsable" value={ownerFilter} options={owners} onChange={setOwnerFilter} />
+      <FilterSelect label="CIF duplicado" value={duplicateFilter} options={['Sí', 'No']} onChange={setDuplicateFilter} />
+      <Button type="button" variant="outline" size="sm" className="clear-filters" onClick={reset}>Limpiar filtros</Button>
     </div>
-    <div className="table-wrap">
-      <table className="client-table">
-        <thead><tr>
-          <th><button onClick={() => toggleSort('nombre')}>Empresa{sortMark('nombre')}</button></th>
-          <th><button onClick={() => toggleSort('calculationState')}>Estado documental{sortMark('calculationState')}</button></th>
-          <th><button onClick={() => toggleSort('estado_cliente')}>Estado de cliente{sortMark('estado_cliente')}</button></th>
-          <th><button onClick={() => toggleSort('nivel_monitorizacion')}>Monitorización{sortMark('nivel_monitorizacion')}</button></th>
-          <th><button onClick={() => toggleSort('owner_monitorizacion')}>Responsable{sortMark('owner_monitorizacion')}</button></th>
-          <th className="expand-column"><span className="sr-only">Detalle</span></th>
-        </tr></thead>
-        <tbody>{filtered.map((client) => {
-          const isOpen = expanded.has(client.company_id);
-          const reason = client.calculationState === 'Revisar con Risk'
-            ? 'Hay una fecha base posterior al corte u otra incidencia de datos.'
-            : client.calculationState === 'Rojo'
-              ? client.documents.filter((item) => ['Vencido', 'Nunca enviado'].includes(item.state)).map((item) => item.label).join(', ')
-              : client.calculationState === 'Amarillo'
-                ? client.documents.filter((item) => item.state === 'Vence pronto').map((item) => item.label).join(', ')
-                : client.calculationState === 'Verde' ? 'Todos los documentos solicitados están al día.'
-                  : client.calculationState === 'No aplica' ? 'Monitorización suspendida.' : 'Sin anticipo o cliente de baja.';
-          return <Fragment key={client.company_id}>
-            <tr className={`client-row ${client.estado_cliente === 'Legal collection' ? 'legal-row' : ''}`}>
-              <td><div className="company-cell"><button className="expand-button" aria-label={`${isOpen ? 'Cerrar' : 'Abrir'} ficha de ${client.nombre}`} aria-expanded={isOpen} onClick={() => toggleExpanded(client.company_id)}>{isOpen ? '−' : '+'}</button><div><strong>{client.nombre}</strong><small>{client.cif} · {client.company_id}</small></div></div></td>
-              <td><div className="status-reason"><StatePill state={client.calculationState} /><small>{reason || '—'}</small></div></td>
-              <td>{client.estado_cliente === 'Legal collection' ? <span className="legal-chip">Legal collection</span> : client.estado_cliente}</td>
-              <td>{client.nivel_monitorizacion}</td>
-              <td>{client.owner_monitorizacion || <span className="dim">Sin asignar</span>}</td>
-              <td className="expand-cell"><button className="row-open" onClick={() => toggleExpanded(client.company_id)}>{isOpen ? 'Cerrar' : 'Detalle'}</button></td>
-            </tr>
-            {isOpen && <tr className="detail-row"><td colSpan="6"><ClientDetail client={client} /></td></tr>}
-          </Fragment>;
-        })}</tbody>
-      </table>
-      {filtered.length === 0 && <div className="empty-results"><strong>No hay coincidencias</strong><span>Prueba a quitar algún filtro o buscar por CIF.</span></div>}
-    </div>
-  </section>;
+      <TabsContent value={view} className="view-content">
+        <div className="table-wrap">
+          <Table className="client-table">
+            <TableHeader><TableRow>
+              <SortButton label="Empresa" field="nombre" />
+              <SortButton label="Estado Risk" field="estado_risk" />
+              <TableHead>Incidencias</TableHead>
+              <SortButton label="Estado de cliente" field="estado_cliente" />
+              <SortButton label="Monitorización" field="nivel_monitorizacion" />
+              <SortButton label="Responsable" field="owner_monitorizacion" />
+              <SortButton label="Próxima acción" field="proxima_accion" />
+              <TableHead className="expand-column"><span className="sr-only">Detalle</span></TableHead>
+            </TableRow></TableHeader>
+            <TableBody>{filtered.map((client) => {
+              const isOpen = expanded.has(client.company_id);
+              return <Fragment key={client.company_id}>
+                <TableRow className={client.estado_cliente === 'Legal collection' ? 'legal-row' : ''}>
+                  <TableCell><div className="company-cell"><Button type="button" variant="outline" size="icon-sm" className="expand-button" aria-label={`${isOpen ? 'Cerrar' : 'Abrir'} ficha de ${client.nombre}`} aria-expanded={isOpen} onClick={() => toggleExpanded(client.company_id)}>{isOpen ? '−' : '+'}</Button><div><strong>{client.nombre}</strong><small>{client.cif} · {client.company_id}</small></div></div></TableCell>
+                  <TableCell><div className="status-reason"><StatePill state={client.estado_risk} /><small title={client.motivo}>{client.motivo || '—'}</small></div></TableCell>
+                  <TableCell><RowIssues client={client} /></TableCell>
+                  <TableCell>{client.estado_cliente === 'Legal collection' ? <span className="legal-chip">Legal collection</span> : client.estado_cliente}</TableCell>
+                  <TableCell>{client.nivel_monitorizacion}</TableCell>
+                  <TableCell>{client.owner_monitorizacion || <span className="dim">Sin asignar</span>}</TableCell>
+                  <TableCell className="action-cell">{client.proxima_accion ? <><Badge variant="outline" className={`action-source action-${client.actionSource === 'Legal' ? 'legal' : 'cs'}`}>{client.actionSource}</Badge><ActionLines value={client.proxima_accion} /></> : <span className="no-action-inline">Sin acción asignada en este corte</span>}</TableCell>
+                  <TableCell className="expand-cell"><Button type="button" variant="outline" size="sm" className="row-open" aria-expanded={isOpen} onClick={() => toggleExpanded(client.company_id)}>{isOpen ? 'Cerrar' : 'Detalle'}</Button></TableCell>
+                </TableRow>
+                {isOpen && <TableRow className="detail-row"><TableCell colSpan={8}><ClientDetail client={client} /></TableCell></TableRow>}
+              </Fragment>;
+            })}</TableBody>
+          </Table>
+          {filtered.length === 0 && <div className="empty-results"><strong>No hay coincidencias</strong><span>Prueba a quitar algún filtro o buscar por CIF.</span></div>}
+        </div>
+      </TabsContent>
+  </Tabs>;
+}
+
+function RowIssues({ client }) {
+  return <div className="row-issues">
+    {client.posible_duplicado_cif === 'Sí' && <span className="row-issue"><Badge variant="outline" className="issue-badge">Posible duplicado</Badge><HelpTooltip label="CIF posiblemente duplicado">Fichas {client.fichas_mismo_cif || '—'}. Se conservan por separado y los totales son por ficha.</HelpTooltip></span>}
+    {client.incidencia_fecha_base && <span className="row-issue"><Badge variant="outline" className="issue-badge issue-date">Fecha base</Badge><HelpTooltip label="Incidencia de fecha futura">{client.incidencia_fecha_base}</HelpTooltip></span>}
+    {client.estado_cliente === 'Legal collection' && <span className="row-issue"><Badge variant="outline" className="issue-badge issue-legal">Legal</Badge><HelpTooltip label="Ficha en Legal collection">La comunicación y la gestión corresponden a Legal; queda fuera de Customer Success.</HelpTooltip></span>}
+  </div>;
 }
 
 function HomePage() {
   const { data, error } = useProjectData();
-  const clients = useMemo(() => data ? buildModel(data.clients, data.configs, data.documents, data.reference.date) : [], [data]);
-  const legalCount = clients.filter((client) => client.estado_cliente === 'Legal collection').length;
-  const inScope = clients.filter((client) => Boolean(client.fecha_primer_anticipo) && client.estado_cliente !== 'Baja').length;
+  const clients = useMemo(() => {
+    if (!data) return [];
+    const documentModels = buildModel(data.clients, data.configs, data.documents, data.reference.date);
+    const statesById = new Map(data.states.map((row) => [row.company_id, row]));
+    const csById = new Map(data.csQueue.map((row) => [row.company_id, row]));
+    const legalById = new Map(data.legalQueue.map((row) => [row.company_id, row]));
+    return documentModels.map((client) => {
+      const state = statesById.get(client.company_id) ?? {};
+      const cs = csById.get(client.company_id);
+      const legal = legalById.get(client.company_id);
+      const action = legal ?? cs;
+      return {
+        ...client,
+        ...state,
+        calculationState: state.estado_risk || 'Revisión manual',
+        owner_monitorizacion: state.responsable || client.owner_monitorizacion,
+        documentos_pendientes_revision: state.documentos_pendientes_revision || action?.documentos_pendientes_revision || '',
+        documentos_rechazados: state.documentos_rechazados || action?.documentos_rechazados || '',
+        incidencia_fecha_base: state.incidencia_fecha_base || action?.incidencia_fecha_base || '',
+        posible_duplicado_cif: state.posible_duplicado_cif || action?.posible_duplicado_cif || 'No',
+        fichas_mismo_cif: state.fichas_mismo_cif || action?.fichas_mismo_cif || '',
+        proxima_accion: action?.proxima_accion || '',
+        actionSource: legal ? 'Legal' : cs ? 'Customer Success' : '',
+      };
+    });
+  }, [data]);
+  const csIds = useMemo(() => new Set(data?.csQueue.map((row) => row.company_id) ?? []), [data]);
+  const legalIds = useMemo(() => new Set(data?.legalQueue.map((row) => row.company_id) ?? []), [data]);
 
   if (error) return <main className="fatal-error"><h1>No se pudieron cargar los CSV</h1><p>{error}</p><p>Abre la app desde Tilt o con <code>npm run dev</code> en la raíz del proyecto.</p></main>;
   if (!data) return <main className="loading-screen"><div className="loading-mark">K</div><p>Leyendo los datos locales…</p></main>;
 
-  return <main className="app-shell">
+  return <TooltipProvider delayDuration={250}><main className="app-shell">
     <header className="masthead">
       <a className="brand" href="#inicio" aria-label="Kintai, inicio"><span className="brand-mark">K</span><span>Kintai <i>/</i> Operaciones</span></a>
-      <a className="nav-salidas" href="/salidas">Explorar salidas CSV</a>
-      <div className="local-indicator"><span />Datos locales · sin conexión externa</div>
     </header>
     <section className="intro" id="inicio">
-      <div className="intro-copy"><div className="section-kicker">Monitorización documental</div><h1>Estado de la cartera</h1><p>Explora documentos y fechas de vencimiento por empresa. La ficha se identifica por su ID y CIF.</p></div>
+      <div className="intro-copy"><div className="section-kicker">Monitorización documental</div><h1>Cartera</h1><p>Estados Risk y próxima acción por ficha. Abre una fila para consultar su configuración y el historial de documentos.</p></div>
       <div className="cutoff"><span>Fecha de referencia · export</span><strong>{formatDate(data.reference.date)}</strong><small>datos/LEEME.txt · corte a las 06:00</small></div>
     </section>
-    <div className="scope-line"><span>{inScope.toLocaleString('es-ES')} clientes en alcance</span><span className="scope-divider" /><span>Estados según reglas de Risk v1.2</span><span className="scope-divider" /><span>El texto de notas se trata como dato</span></div>
+    <div className="scope-line"><span>{clients.length.toLocaleString('es-ES')} fichas</span><span className="scope-divider" /><span>Estados de la salida Risk v1.2</span><span className="scope-divider" /><span>Corte {formatDate(data.reference.date)}</span></div>
     <Summary clients={clients} />
-    <div className="interpretation-note"><span className="note-symbol">i</span><p><strong>Supuestos visibles:</strong> las fechas con barras se interpretan como día/mes/año, según el formato español del export. Risk v1.2 no define excepciones por el campo SII; el cálculo sigue la configuración por empresa. Las fechas base futuras se marcan para revisar con Risk.</p></div>
-    {legalCount > 0 && <aside className="legal-banner"><span className="legal-icon">!</span><p><strong>{legalCount} fichas en Legal collection.</strong> Su estado se calcula igual; cualquier comunicación corresponde exclusivamente a Legal.</p></aside>}
-    <ClientTable clients={clients} />
-    <footer className="app-footer"><span>Explorador local de monitorización</span><span>Consulta de análisis · no contacta clientes</span></footer>
-  </main>;
+    <ClientTable clients={clients} csIds={csIds} legalIds={legalIds} />
+  </main></TooltipProvider>;
 }
 
 export default function App() {
-  return window.location.pathname.replace(/\/$/, '') === '/salidas' ? <Salidas /> : <HomePage />;
+  useEffect(() => {
+    if (window.location.pathname !== '/') window.history.replaceState(null, '', '/');
+  }, []);
+  return <HomePage />;
 }
