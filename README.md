@@ -6,12 +6,6 @@
 
 El frontend ofrece una vista de cartera con 1.353 fichas, estados Risk y motivos, configuración documental e historial de subidas y revisiones. Permite buscar, filtrar y ordenar la cartera, cambiar a la lista de trabajo de Customer Success y consultar por separado el seguimiento de Legal. Las tres vistas muestran las acciones y las incidencias del corte; las fichas se relacionan por `company_id`.
 
-La web alojada es accesible para cualquier persona que tenga el enlace; no solicita cuenta ni ofrece control de acceso. La publicación incluye únicamente el frontend compilado y los CSV fuente y de resultados que necesita para mostrar las fichas. No incluye los documentos de referencia del caso.
-
-**Publicado:** 3 de diciembre de 2026 a las 13:34:27 (Europe/Madrid, UTC+1).
-
-**Disponible al menos hasta:** 10 de diciembre de 2026 a las 13:34:27 (Europe/Madrid, UTC+1). GitHub Pages no programa una caducidad, por lo que la página puede seguir disponible después de esa fecha.
-
 ## Contenido del repositorio
 
 ```text
@@ -25,15 +19,20 @@ frontend/                 Aplicación React, componentes y configuración de Vit
 Tiltfile                  Arranque local de desarrollo con Tilt
 ```
 
-### Datos y resultados
+### Resultados y entrgables
 
-Los CSV originales permanecen en `datos/`: `clientes.csv`, `configuracion_monitorizacion.csv` y `documentos.csv`. `LEEME.txt` registra la fecha del export.
+Los datos originales están en [`datos/`](datos/): clientes, configuración de monitorización, documentos y la fecha del export.
 
-Los archivos de `resultados/` son salidas derivadas:
+En [`resultados/`](resultados/) están los CSV entregables:
 
-- `estado_clientes.csv`: estado Risk y motivo de cada ficha.
-- `lista_empresas_cs.csv`: cola de trabajo de **Customer Success**.
-- `seguimiento_legal.csv`: fichas de Legal collection para seguimiento separado.
+- [`estado_clientes.csv`](resultados/estado_clientes.csv): una fila por cada una de las 1.353 fichas, con su estado Risk y el motivo. Incluye los documentos vencidos o próximos a vencer y las incidencias relevantes para interpretar el estado.
+- [`lista_empresas_cs.csv`](resultados/lista_empresas_cs.csv): lista de trabajo para Customer Success, con los clientes que requieren seguimiento, los documentos afectados, el motivo y la próxima acción. Se puede abrir en una hoja de cálculo y usar para organizar el trabajo del lunes. Los casos de `Legal collection` están excluidos.
+- [`seguimiento_legal.csv`](resultados/seguimiento_legal.csv): casos separados para que Legal gestione su seguimiento y cualquier comunicación.
+
+[`DECISIONES.md`](DECISIONES.md) resume las decisiones y sus motivos, las preguntas pendientes para cada equipo, lo que se decidió no hacer y cómo se comprobaron los resultados. También registra el tiempo y el coste estimado de IA.
+
+El registro del trabajo original con IA está en [`docs/ai-chat-history-original.md`](docs/ai-chat-history-original.md). 
+He añadido una version editada en la que se elimina las llamadas a herramientas y uso de google chrome para testing que reduce el numero de linea asi es mas facil de analizar: [`docs/ai-chat-history.md`](docs/ai-chat-history.md).
 
 ### Código y cálculo
 
