@@ -9,14 +9,15 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from '@/components/ui/tooltip';
 
+const BASE_URL = import.meta.env.BASE_URL;
 const DATA_FILES = [
-  ['clientes', '/datos/clientes.csv'],
-  ['configuracion', '/datos/configuracion_monitorizacion.csv'],
-  ['documentos', '/datos/documentos.csv'],
-  ['leeme', '/datos/LEEME.txt'],
-  ['estado', '/estado_clientes.csv'],
-  ['cs', '/cola_cs.csv'],
-  ['legal', '/seguimiento_legal.csv'],
+  ['clientes', `${BASE_URL}datos/clientes.csv`],
+  ['configuracion', `${BASE_URL}datos/configuracion_monitorizacion.csv`],
+  ['documentos', `${BASE_URL}datos/documentos.csv`],
+  ['leeme', `${BASE_URL}datos/LEEME.txt`],
+  ['estado', `${BASE_URL}resultados/estado_clientes.csv`],
+  ['cs', `${BASE_URL}resultados/lista_empresas_cs.csv`],
+  ['legal', `${BASE_URL}resultados/seguimiento_legal.csv`],
 ];
 
 function pillClass(state) {
@@ -305,7 +306,7 @@ function HomePage() {
   const csIds = useMemo(() => new Set(data?.csQueue.map((row) => row.company_id) ?? []), [data]);
   const legalIds = useMemo(() => new Set(data?.legalQueue.map((row) => row.company_id) ?? []), [data]);
 
-  if (error) return <main className="fatal-error"><h1>No se pudieron cargar los CSV</h1><p>{error}</p><p>Abre la app desde Tilt o con <code>npm run dev</code> en la raíz del proyecto.</p></main>;
+  if (error) return <main className="fatal-error"><h1>No se pudieron cargar los CSV</h1><p>{error}</p><p>Comprueba que los archivos de datos estén disponibles junto al frontend.</p></main>;
   if (!data) return <main className="loading-screen"><div className="loading-mark">K</div><p>Leyendo los datos locales…</p></main>;
 
   return <TooltipProvider delayDuration={250}><main className="app-shell">
@@ -324,7 +325,8 @@ function HomePage() {
 
 export default function App() {
   useEffect(() => {
-    if (window.location.pathname !== '/') window.history.replaceState(null, '', '/');
+    const appPath = BASE_URL.endsWith('/') ? BASE_URL : `${BASE_URL}/`;
+    if (window.location.pathname !== appPath) window.history.replaceState(null, '', appPath);
   }, []);
   return <HomePage />;
 }

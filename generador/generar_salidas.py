@@ -13,6 +13,7 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
 DATA = ROOT / "datos"
+RESULTS = ROOT / "resultados"
 REFERENCE_PATTERN = re.compile(r"generado el\s+(\d{4}-\d{2}-\d{2})", re.I)
 
 DOC_TYPES = [
@@ -365,9 +366,10 @@ def main() -> None:
         "proxima_accion", "fecha_referencia", "incidencia_fecha_base", "documentos_pendientes_revision",
         "documentos_rechazados", "posible_duplicado_cif", "fichas_mismo_cif",
     ]
-    state_path = ROOT / "estado_clientes.csv"
-    queue_path = ROOT / "cola_cs.csv"
-    legal_path = ROOT / "seguimiento_legal.csv"
+    RESULTS.mkdir(parents=True, exist_ok=True)
+    state_path = RESULTS / "estado_clientes.csv"
+    queue_path = RESULTS / "lista_empresas_cs.csv"
+    legal_path = RESULTS / "seguimiento_legal.csv"
     write_output(state_path, state_fields, state_rows)
     write_output(queue_path, queue_fields, queue_rows)
     write_output(legal_path, legal_fields, legal_rows)
@@ -400,7 +402,7 @@ def validate_outputs(clients: list[dict[str, str]], uploads: list[dict[str, str]
     output_by_id = {row["company_id"]: row for row in outputs}
     queue_ids = [row["company_id"] for row in queue_rows]
     if len(queue_ids) != len(set(queue_ids)):
-        raise AssertionError("Hay fichas duplicadas en cola_cs.csv.")
+        raise AssertionError("Hay fichas duplicadas en lista_empresas_cs.csv.")
     for row in queue_rows:
         source = output_by_id[row["company_id"]]
         if source["estado_risk"] != "Rojo" or source["estado_cliente"] in ("Legal collection", "Baja") or source["nivel_monitorizacion"] == "Suspendido" or not source["fecha_primer_anticipo"]:
@@ -445,9 +447,9 @@ def validate_outputs(clients: list[dict[str, str]], uploads: list[dict[str, str]
             raise AssertionError(f"El detalle operativo no coincide con los documentos fuente de {company_id}.")
 
     # Relee los CSV escritos para validar el número de filas y la pertenencia de IDs.
-    saved_states = read_csv(ROOT / "estado_clientes.csv")
-    saved_queue = read_csv(ROOT / "cola_cs.csv")
-    saved_legal = read_csv(ROOT / "seguimiento_legal.csv")
+    saved_states = read_csv(RESULTS / "estado_clientes.csv")
+    saved_queue = read_csv(RESULTS / "lista_empresas_cs.csv")
+    saved_legal = read_csv(RESULTS / "seguimiento_legal.csv")
     if len(saved_states) != len(clients) or {row["company_id"] for row in saved_states} != set(ids):
         raise AssertionError("El archivo de estados escrito no coincide con la fuente.")
     if len(saved_queue) != len(queue_rows) or {row["company_id"] for row in saved_queue} != set(queue_ids):
