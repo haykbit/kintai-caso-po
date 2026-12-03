@@ -31,8 +31,7 @@ En [`resultados/`](resultados/) están los CSV entregables:
 
 [`DECISIONES.md`](DECISIONES.md) resume las decisiones y sus motivos, las preguntas pendientes para cada equipo, lo que se decidió no hacer y cómo se comprobaron los resultados. También registra el tiempo y el coste estimado de IA.
 
-El registro del trabajo original con IA está en [`docs/ai-chat-history-original.md`](docs/ai-chat-history-original.md). 
-He añadido una version editada en la que se elimina las llamadas a herramientas y uso de google chrome para testing que reduce el numero de linea asi es mas facil de analizar: [`docs/ai-chat-history.md`](docs/ai-chat-history.md).
+El export completo de la conversación con IA, sin editar, está en [`docs/ai-chat-history-original.md`](docs/ai-chat-history-original.md). También incluyo una versión seleccionada en [`docs/ai-chat-history.md`](docs/ai-chat-history.md), que conserva los prompts y las respuestas de la IA y omite las trazas de herramientas, comandos y comprobaciones del navegador para facilitar su lectura.
 
 ### Código y cálculo
 
