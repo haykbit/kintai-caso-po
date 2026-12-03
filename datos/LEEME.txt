@@ -1,0 +1,4 @@
+Export de la plataforma (lotes 1 y 2), generado el 2026-11-02 a las 06:00.
+clientes.csv: una fila por ficha de empresa.
+configuracion_monitorizacion.csv: frecuencia y margen por empresa y documento, en días.
+documentos.csv: documentos subidos por los clientes y su estado de revisión.
